@@ -284,6 +284,11 @@ bdi.si{font-style:italic}
 .vdc .cap::before{content:"";position:absolute;left:50%;top:-9px;width:64px;height:16px;transform:translateX(-50%) rotate(-3deg);background:rgba(160,150,120,.45);border-radius:2px}
 .vdc .vd-win{position:absolute;left:2.1%;top:15.2%;width:95.8%;height:69.6%;overflow:hidden;border-radius:3px;background:#3b2c25;z-index:0}
 .vdc .vd-win video,.vdc .vd-win img{width:100%;height:100%;object-fit:cover;display:block;background:#3b2c25}
+/* full screen: show the whole video (no crop), letterboxed on black, like the original.
+   separate rules on purpose: one unknown pseudo-class would drop a grouped rule */
+.vdc .vd-win video:fullscreen{width:100%!important;height:100%!important;object-fit:contain!important;background:#000!important;border-radius:0!important}
+.vdc .vd-win video:-webkit-full-screen{width:100%!important;height:100%!important;object-fit:contain!important;background:#000!important;border-radius:0!important}
+.vdc .vd-win video:-moz-full-screen{width:100%!important;height:100%!important;object-fit:contain!important;background:#000!important;border-radius:0!important}
 .vdc.ph .vd-win{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .vdc.ph .vd-win img{pointer-events:none;-webkit-user-drag:none}
 .vdc.ph.mv .vd-win{cursor:grabbing}
@@ -421,6 +426,7 @@ bdi.si{font-style:italic}
 @keyframes lkPop{0%{transform:scale(1)}45%{transform:scale(1.5)}100%{transform:scale(1.12)}}
 @media (max-height:560px){.lock .dots{margin:16px 0 18px}.lock .pad{gap:8px 18px;grid-template-columns:repeat(3,58px)}.lock .pad button{width:58px;height:58px;font-size:23px}.lock h1{font-size:30px}}
 @media (prefers-reduced-motion:reduce){.lock,.lock *{transition:none!important;animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -547,7 +553,7 @@ function placePanes(){var b=Math.max(0,window.innerHeight-dockEl.getBoundingClie
 function closePanes(){var was=paneOpen;if(was)markSeen(was);paneOpen=null;document.querySelectorAll('.pane').forEach(function(p){p.classList.remove('open');});var a=$('#pinbtn'),b=$('#binbtn'),d=$('#daysbtn');if(a)a.classList.remove('on');if(b)b.classList.remove('on');if(d)d.classList.remove('on');badges();}
 function openPane(w){
  closeTray();closeV();closeS();
- if(paneOpen&&paneOpen!==w)markSeen(paneOpen);paneOpen=w;markSeen(w);badges();placePanes();
+  if(paneOpen&&paneOpen!==w)markSeen(paneOpen);paneOpen=w;markSeen(w);badges();placePanes();
  $('#pinpane').classList.toggle('open',w==='pin');$('#binpane').classList.toggle('open',w==='bin');
  $('#pinbtn').classList.toggle('on',w==='pin');$('#binbtn').classList.toggle('on',w==='bin');
  $('#datepane').classList.toggle('open',w==='days');$('#daysbtn').classList.toggle('on',w==='days');
@@ -1180,6 +1186,10 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(snapAll);
    - Authentication: Email/Password enabled.
    - Realtime Database rules: {"rules":{".read":"auth != null",".write":"auth != null"}}
    - Storage rules (for videos over 7 MB): allow read, write: if request.auth != null; */
+/* STOPPED: Firebase login (secret code), name entry and shared sync are switched OFF for now.
+   The file opens directly, with no code, no name and no Firebase connection.
+   To turn them back on later: change the line below to  var AUTH_OFF=false;
+   (the Firebase config, rules and the secret-code flow are still in this file, untouched). */
 var AUTH_OFF=false;
 var CFG={apiKey:"AIzaSyBCqFv7er2yJ6Q0-BEQPQFVekvcNpfRW9s",authDomain:"notebook-26142.firebaseapp.com",databaseURL:"https://notebook-26142-default-rtdb.firebaseio.com",projectId:"notebook-26142",storageBucket:"notebook-26142.firebasestorage.app",messagingSenderId:"193286761921",appId:"1:193286761921:web:fd9e5fb22a7b361be45340"};
 var UK='dream-audio-up',NID='ns1trule82sijth6kp2ebauh',base='notebooks/'+NID,db=null,ready=false,online=false,failed=false,rem={},prev={},upl={},rdT=null,rdPend=false;
@@ -1537,7 +1547,12 @@ window.addEventListener('resize',layoutWriting);
 
 /* ---------- passcode lock: asked on EVERY open (the unlocked state is never saved, so closing and re-opening asks again) ---------- */
 (function(){
- var CODE='2418',LOCK_AFTER_MS=30000,lock=document.getElementById('lock');if(!lock)return; /* LOCK_AFTER_MS: how long the notebook may stay in the background before it asks for the passcode again (0 = every time you come back) */
+ /* STOPPED: passcode lock (2418) is switched OFF for now, so the notebook opens straight away.
+   The lock box is kept hidden (class "open") and nothing else in this block runs.
+   To turn it back on later: change LOCK_OFF below to  var LOCK_OFF=false;  */
+var LOCK_OFF=false;
+var CODE='2418',LOCK_AFTER_MS=30000,lock=document.getElementById('lock');if(!lock)return;
+if(LOCK_OFF){lock.classList.add('open');return;} /* LOCK_AFTER_MS: how long the notebook may stay in the background before it asks for the passcode again (0 = every time you come back) */
  var dots=document.getElementById('lkdots'),msg=document.getElementById('lkmsg'),pad=document.getElementById('lkpad');
  var dd=dots.children,val='',busy=false,done=false,MSG='Enter our passcode',mt=0;
  function paint(){for(var i=0;i<dd.length;i++)dd[i].classList.toggle('on',i<val.length);}
@@ -1586,7 +1601,8 @@ window.addEventListener('resize',layoutWriting);
 (function(){
  var boot=document.getElementById('boot');if(!boot)return;
  var t0=Date.now(),MIN=1400;
- function netDone(){return !window.firebase||ready||failed||(typeof gate!=='undefined'&&!!gate&&!gate.hidden);}
+ /* with AUTH_OFF (Firebase stopped) there is nothing to wait for, so the cover goes away on its own */
+ function netDone(){return AUTH_OFF||!window.firebase||ready||failed||(typeof gate!=='undefined'&&!!gate&&!gate.hidden);}
  function check(){
   var fontsOk=!document.fonts||document.fonts.status==='loaded';
   if(document.readyState==='complete'&&fontsOk&&netDone()&&Date.now()-t0>=MIN){
@@ -1765,6 +1781,7 @@ var extraT=setInterval(function(){if(db&&ready){clearInterval(extraT);attachExtr
   document.querySelectorAll(SEL).forEach(function(x){ pending.add(x); });
   schedule();
 })();
+
 </script>
 </body>
 </html>
